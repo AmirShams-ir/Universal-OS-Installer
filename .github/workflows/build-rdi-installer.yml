@@ -26,10 +26,13 @@ jobs:
         run: |
           set -euxo pipefail
           chmod +x images/mkosi.images/rdi-installer/mkosi.postinst
+          chmod +x images/mkosi.images/rdi-installer/mkosi.finalize
           git config core.filemode true
           git update-index --chmod=+x images/mkosi.images/rdi-installer/mkosi.postinst
+          git update-index --chmod=+x images/mkosi.images/rdi-installer/mkosi.finalize
           git diff --summary
           test -x images/mkosi.images/rdi-installer/mkosi.postinst
+          test -x images/mkosi.images/rdi-installer/mkosi.finalize
 
       - name: Inspect mkosi configuration
         working-directory: images
