@@ -23,32 +23,65 @@ mksquashfs "${BUILDROOT}" "${KEEP}/root.sqfs" -comp xz -all-root
 # Keep busybox and its actual runtime dependencies in the initramfs.
 cp -a --parents "${BUILDROOT}/usr/bin/busybox" "${KEEP}/"
 
-while IFS= read -r lib; do
-    [ -n "$lib" ] || continue
+# BusyBox is dynamically linked in this image. Query its ELF interpreter
+# and DT_NEEDED entries directly rather than running host ldd against a
+# binary rooted in a foreign filesystem tree.
+BUSYBOX="${BUILDROOT}/usr/bin/busybox"
+INTERP=$(readelf -l "$BUSYBOX" | sed -n 's/.*Requesting program interpreter: \\(.*\\)]/\\1/p')
+if [ -z "$INTERP" ]; then
+    echo "Unable to determine BusyBox ELF interpreter" >&2
+    exit 1
+fi
 
-    # Resolve absolute symlink targets inside BUILDROOT, not on the host.
-    resolved="$lib"
+copy_root_library() {
+    local path="$1"
+    local resolved target
+
+    case "$path" in
+        /*) ;;
+        *) echo "Ignoring non-absolute ELF dependency: $path" >&2; return 0 ;;
+    esac
+
+    resolved="$path"
     while [ -L "${BUILDROOT}$resolved" ]; do
         target=$(readlink "${BUILDROOT}$resolved")
         case "$target" in
             /*) resolved="$target" ;;
             *) resolved="$(dirname "$resolved")/$target" ;;
         esac
-        resolved="$(realpath -m "$resolved")"
+        resolved=$(realpath -m "$resolved")
     done
 
     if [ ! -e "${BUILDROOT}$resolved" ]; then
-        echo "Missing busybox runtime library in build root: $lib (resolved: $resolved)" >&2
+        echo "Missing ELF dependency in build root: $path (resolved: $resolved)" >&2
+        return 1
+    fi
+    mkdir -p "${KEEP}$(dirname "$resolved")"
+    cp -Lav "${BUILDROOT}$resolved" "${KEEP}$resolved"
+}
+
+copy_root_library "$INTERP"
+
+while IFS= read -r soname; do
+    [ -n "$soname" ] || continue
+    found=""
+    while IFS= read -r candidate; do
+        [ -n "$candidate" ] || continue
+        if [ -e "$candidate" ]; then
+            found="$candidate"
+            break
+        fi
+    done < <(find "${BUILDROOT}/usr/lib" "${BUILDROOT}/lib" "${BUILDROOT}/lib64" -type f -o -type l 2>/dev/null | while IFS= read -r candidate; do
+        [ "$(basename "$candidate")" = "$soname" ] && printf '%s\\n' "${candidate#${BUILDROOT}}"
+    done)
+
+    if [ -z "$found" ]; then
+        echo "Unable to locate ELF dependency '$soname' in BUILDROOT" >&2
         exit 1
     fi
+    copy_root_library "$found"
+done < <(readelf -d "$BUSYBOX" | sed -n 's/.*Shared library: \\[\\(.*\\)\\].*/\\1/p' | sort -u)
 
-    cp -av --dereference --parents "${BUILDROOT}$resolved" "${KEEP}/"
-done < <(
-    ldd "${BUILDROOT}/usr/bin/busybox" | awk '
-        $2 == "=>" && $3 ~ /^\// { print $3; next }
-        $1 ~ /^\// { print $1 }
-    ' | sort -u
-)
 
 # Preserve required kernel modules and os-release when present.
 find "${BUILDROOT}/usr/lib/modules" -type f \\( -iname 'loop.ko*' -o -iname 'squashfs.ko*' -o -iname 'overlay.ko*' \\) \\
