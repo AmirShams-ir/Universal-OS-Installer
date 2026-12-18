@@ -25,11 +25,24 @@ cp -a --parents "${BUILDROOT}/usr/bin/busybox" "${KEEP}/"
 
 while IFS= read -r lib; do
     [ -n "$lib" ] || continue
-    [ -e "${BUILDROOT}$lib" ] || {
-        echo "Missing busybox runtime library in build root: $lib" >&2
+
+    # Resolve absolute symlink targets inside BUILDROOT, not on the host.
+    resolved="$lib"
+    while [ -L "${BUILDROOT}$resolved" ]; do
+        target=$(readlink "${BUILDROOT}$resolved")
+        case "$target" in
+            /*) resolved="$target" ;;
+            *) resolved="$(dirname "$resolved")/$target" ;;
+        esac
+        resolved="$(realpath -m "$resolved")"
+    done
+
+    if [ ! -e "${BUILDROOT}$resolved" ]; then
+        echo "Missing busybox runtime library in build root: $lib (resolved: $resolved)" >&2
         exit 1
-    }
-    cp -av --dereference --parents "${BUILDROOT}$lib" "${KEEP}/"
+    fi
+
+    cp -av --dereference --parents "${BUILDROOT}$resolved" "${KEEP}/"
 done < <(
     ldd "${BUILDROOT}/usr/bin/busybox" | awk '
         $2 == "=>" && $3 ~ /^\// { print $3; next }
