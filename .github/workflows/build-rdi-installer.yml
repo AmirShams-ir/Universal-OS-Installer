@@ -26,9 +26,11 @@ jobs:
         working-directory: images
         run: |
           set -euxo pipefail
-          command -v mkosi
-          mkosi --version
-          mkosi --directory . --image rdi-installer --build-dir mkosi.build --output-dir mkosi.output build --force
+          MKOSI="$(command -v mkosi || true)"
+          if [ -z "$MKOSI" ]; then MKOSI=/usr/bin/mkosi; fi
+          test -x "$MKOSI"
+          "$MKOSI" --version
+          "$MKOSI" --directory . --image rdi-installer --build-dir mkosi.build --output-dir mkosi.output build --force
 
       - name: Verify generated outputs
         working-directory: images
