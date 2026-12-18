@@ -27,7 +27,7 @@ cp -a --parents "${BUILDROOT}/usr/bin/busybox" "${KEEP}/"
 # and DT_NEEDED entries directly rather than running host ldd against a
 # binary rooted in a foreign filesystem tree.
 BUSYBOX="${BUILDROOT}/usr/bin/busybox"
-INTERP=$(readelf -l "$BUSYBOX" | awk '/Requesting program interpreter/ {gsub(/[\\[\\]]/, "", $NF); print $NF; exit}')
+INTERP=$(readelf -l "$BUSYBOX" | awk '/Requesting program interpreter/ {gsub(/[][]/, "", $NF); print $NF; exit}')
 if [ -z "$INTERP" ]; then
     echo "Unable to determine BusyBox ELF interpreter" >&2
     exit 1
