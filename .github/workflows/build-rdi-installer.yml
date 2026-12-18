@@ -20,12 +20,14 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y podman qemu-utils xz-utils mtools dosfstools gdisk squashfs-tools cpio rpm curl git python3-pip
+          sudo apt-get install -y podman qemu-utils xz-utils mtools dosfstools gdisk squashfs-tools cpio rpm curl git python3-pip mkosi
 
       - name: Build RDI UKI and raw USB image
         working-directory: images
         run: |
           set -euxo pipefail
+          command -v mkosi
+          mkosi --version
           mkosi --directory . --image rdi-installer --build-dir mkosi.build --output-dir mkosi.output build --force
 
       - name: Verify generated outputs
