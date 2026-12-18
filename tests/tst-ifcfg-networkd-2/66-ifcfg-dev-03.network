@@ -1,0 +1,12 @@
+[Match]
+Name=vlan0033
+Type=vlan
+
+[Network]
+DHCP=yes
+
+[DHCPv4]
+UseHostname=false
+
+[DHCPv6]
+UseHostname=false

@@ -1,0 +1,426 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<refentry xmlns="http://docbook.org/ns/docbook" version="5.0" xml:id="rdii-config" xml:lang="en">
+  <refmeta>
+    <refentrytitle>rdii-config</refentrytitle>
+    <manvolnum>7</manvolnum>
+    <refmiscinfo class="source">rdi-installer</refmiscinfo>
+    <refmiscinfo class="manual">rdii-config</refmiscinfo>
+  </refmeta>
+
+  <refnamediv>
+    <refname>rdii-config</refname>
+    <refpurpose>Configuration file for rdi-installer, rdii-networkd, rdii-ssh-setup.service, and rdii-pubkey-setup.service</refpurpose>
+  </refnamediv>
+
+  <refsect1>
+    <title>Description</title>
+    <para>
+      The <filename>rdii-config</filename> configuration file is used by
+      <command>rdi-installer</command>, <command>rdii-networkd</command>,
+      <command>rdii-ssh-setup.service</command> and
+      <command>rdii-pubkey-setup.service</command> to provision
+      installation sources and targets, network interfaces, remote SSH
+      access and additional gpg public keys.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Syntax</title>
+    <para>
+      The configuration file follows a simple syntax:
+    </para>
+    <itemizedlist>
+      <listitem>
+        <para>One <literal>key=value</literal> parameter is defined per line.</para>
+      </listitem>
+      <listitem>
+        <para>Empty lines are ignored.</para>
+      </listitem>
+      <listitem>
+        <para>Everything behind the comment character <literal>#</literal> is ignored.</para>
+      </listitem>
+    </itemizedlist>
+  </refsect1>
+
+  <refsect1>
+    <title>Configuration File Discovery</title>
+    <para>
+      If a configuration file is not specified on the command line,
+      the tools look for
+      <filename>/run/rdi-installer/rdii-config</filename>.
+    </para>
+    <para>
+      During boot, <citerefentry><refentrytitle>rdii-fetch-config</refentrytitle><manvolnum>8</manvolnum></citerefentry>
+      tries to locate a configuration file and store it as
+      <filename>/run/rdi-installer/rdii-config</filename>. Unless
+      overridden as described below, it looks up the boot source of
+      the installer image and replaces the <literal>.efi</literal>
+      suffix with <literal>.rdii-config</literal>. For example, if the
+      system booted via UEFI HTTP from
+      <literal>http://192.168.122.1/rdi-installer.x86-64.efi</literal>,
+      <command>rdii-fetch-config</command> looks for
+      <literal>http://192.168.122.1/rdi-installer.x86-64.rdii-config</literal>.
+      If the UKI image was booted from
+      <filename>&lt;ESP&gt;/EFI/Linux/rdi-installer.efi</filename>,
+      it looks for
+      <filename>&lt;ESP&gt;/EFI/Linux/rdi-installer.rdii-config</filename>.
+    </para>
+    <para>
+      If the kernel command line (<filename>/proc/cmdline</filename>)
+      contains <literal>rdii.config=<replaceable>url</replaceable></literal>,
+      that URL is used instead and takes precedence over the boot
+      source location. If the URL is an absolute path (starting with
+      <literal>/</literal>) or starts with <literal>file://</literal>,
+      it is treated as a local configuration file and copied instead
+      of downloaded; in that case it is used even when
+      <command>rdii-fetch-config</command> is run with
+      <option>--local-only</option>.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Installer Options</title>
+    <para>
+      The following options are used specifically by <command>rdi-installer</command>:
+    </para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>rdii.url</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> HTTP URL
+          </para>
+          <para>
+            Specifies the URL under which the to-be-installed image can be downloaded.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rdii.download_server</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> HTTP URL
+          </para>
+          <para>
+            Specifies the base URL from which raw disk images can be downloaded.
+            The user can select from a list of images based on the
+	    <filename>SHA256SUMS</filename> file.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rdii.device</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> /dev/...
+          </para>
+          <para>
+            Specifies the target device on which the image should be installed.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rdii.keymap</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> String (Name)
+          </para>
+          <para>
+            Configures the key mapping table for the keyboard.
+          </para>
+          <para>
+            The key mapping is only applied when
+            <command>rdi-installer</command> runs on a Linux virtual
+            console. On a serial console or a pseudo terminal the setting
+            is ignored and a message is written to the log file.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rdii.minsize</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> A plain number of bytes, or a
+            number followed by <literal>KB</literal>,
+            <literal>MB</literal>, <literal>GB</literal>, or
+            <literal>TB</literal>.
+          </para>
+          <para>
+            Default: <literal>10GB</literal>. Minimum size a disk must
+            have to be offered as an installation target in the
+            interactive target selection menu.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rdii.autoinstall</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> true/false/yes/no/1/0
+          </para>
+          <para>
+            Starts the installation automatically, without user
+            interaction, as soon as a valid <literal>rdii.device</literal>
+            and installation image (<literal>rdii.url</literal>) are
+            defined. If either the device or the image is missing or
+            invalid, <command>rdi-installer</command> falls back to
+            the normal interactive menu.
+          </para>
+          <para>
+            Since configuring <literal>rdii.autoinstall</literal>
+            together with <literal>rdii.url</literal> and
+            <literal>rdii.device</literal> already expresses the intent
+            to overwrite that device, the final "PERMANENT DATA LOSS"
+            confirmation is skipped, and the screen shown after the
+            image was written successfully is dismissed automatically
+            after <literal>rdii.autoinstall.popup_timeout</literal>
+            seconds (30 seconds if not set). An error-free automatic
+            installation therefore needs no user interaction.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rdii.autoinstall.finish</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> manual/reboot/poweroff
+          </para>
+          <para>
+            Controls what happens after an automatic installation
+            (<literal>rdii.autoinstall</literal>) finishes.
+            <literal>manual</literal> (the default) shows the normal
+            post-installation menu; <literal>reboot</literal> and
+            <literal>poweroff</literal> reboot or power off the
+            machine directly. If that command fails, or the
+            installation itself fails, <command>rdi-installer</command>
+            falls back to the normal interactive menu.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rdii.autoinstall.confirm_infos</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> true/false/yes/no/1/0
+          </para>
+          <para>
+            Only takes effect if <literal>rdii.autoinstall</literal> is
+            <literal>true</literal>; otherwise the default
+            (<literal>true</literal>) always applies.
+          </para>
+          <para>
+            Default: <literal>true</literal>. Informational popups are
+            always shown. If set to <literal>false</literal> and
+            <literal>rdii.autoinstall.popup_timeout</literal> is
+            greater than <literal>0</literal>, the popup is
+            automatically dismissed after that many seconds instead of
+            waiting for a keypress.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rdii.autoinstall.confirm_warnings</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> true/false/yes/no/1/0
+          </para>
+          <para>
+            Only takes effect if <literal>rdii.autoinstall</literal> is
+            <literal>true</literal>; otherwise the default
+            (<literal>true</literal>) always applies.
+          </para>
+          <para>
+            Default: <literal>true</literal>. Warning popups that ask
+            for confirmation are always shown. If set to
+            <literal>false</literal> and
+            <literal>rdii.autoinstall.popup_timeout</literal> is
+            greater than <literal>0</literal>, the popup is
+            automatically dismissed after that many seconds and
+            treated as if it had been answered with
+            <literal>NO</literal>, instead of waiting for a keypress.
+            Warnings are only shown for unexpected conditions, e.g. a
+            mounted target device or a missing or invalid checksum or
+            signature, so a timeout aborts the installation instead of
+            accepting the risk without an explicit answer.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rdii.autoinstall.confirm_errors</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> true/false/yes/no/1/0
+          </para>
+          <para>
+            Only takes effect if <literal>rdii.autoinstall</literal> is
+            <literal>true</literal>; otherwise the default
+            (<literal>true</literal>) always applies.
+          </para>
+          <para>
+            Default: <literal>true</literal>. Error popups are always
+            shown. If set to <literal>false</literal> and
+            <literal>rdii.autoinstall.popup_timeout</literal> is
+            greater than <literal>0</literal>, the popup is
+            automatically dismissed after that many seconds instead of
+            waiting for a keypress.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rdii.autoinstall.popup_timeout</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> integer (seconds)
+          </para>
+          <para>
+            Only takes effect if <literal>rdii.autoinstall</literal> is
+            <literal>true</literal>; otherwise the default
+            (<literal>0</literal>) always applies.
+          </para>
+          <para>
+            Default: <literal>0</literal>. Number of seconds after
+            which a popup is automatically dismissed, but only for
+            popups whose corresponding
+            <literal>rdii.autoinstall.confirm_infos</literal>,
+            <literal>rdii.autoinstall.confirm_warnings</literal> or
+            <literal>rdii.autoinstall.confirm_errors</literal> setting
+            is <literal>false</literal>. Popups that still require
+            confirmation always wait indefinitely for a keypress,
+            regardless of this setting. A value of <literal>0</literal>
+            disables the automatic dismissal.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Network Configuration Options</title>
+    <para>
+      Network settings are processed by <command>rdii-networkd</command> to generate transient configuration files for <citerefentry><refentrytitle>systemd-networkd</refentrytitle><manvolnum>8</manvolnum></citerefentry>.
+    </para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>ip=</literal></term>
+        <listitem>
+          <para>Dracut-style network option to configure IP addresses and interfaces.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>nameserver=</literal></term>
+        <listitem>
+          <para>Dracut-style network option to specify DNS servers.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rd.peerdns=</literal></term>
+        <listitem>
+          <para>Dracut-style network option to manage peer DNS settings.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rd.route=</literal></term>
+        <listitem>
+          <para>Dracut-style network option to configure static routing.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>vlan=</literal></term>
+        <listitem>
+          <para>Dracut-style network option to configure VLANs.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>ifcfg=</literal></term>
+        <listitem>
+          <para>openSUSE <literal>linuxrc</literal> style option to configure DHCP and static network interfaces.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>SSH Configuration Options</title>
+    <para>
+      SSH settings are processed dynamically at boot by <command>rdii-ssh-setup.service</command>.
+    </para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>ssh=</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> 0/1
+          </para>
+          <para>
+            Enables and starts the <literal>sshd</literal> service immediately during the boot process.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>ssh.key</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> Base64 Encoded
+          </para>
+          <para>
+            Decodes the provided Base64 string and appends the resulting SSH public key to <filename>/root/.ssh/authorized_keys</filename>. This is recommended for secure access.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>ssh.password</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> Plaintext
+          </para>
+          <para>
+            Sets the system's root password to the provided string and modifies the SSH daemon configuration to set <option>PermitRootLogin yes</option>.
+            <emphasis role="bold">Warning:</emphasis> Passing plaintext passwords via the kernel command line or config file can be highly insecure, as it may be read by local users inspecting <filename>/proc/cmdline</filename> or system logs.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>GPG Public Key Options</title>
+    <para>
+      Additional gpg public keys used to verify downloaded raw disk
+      images are imported at boot by
+      <command>rdii-pubkey-setup.service</command>.
+    </para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>rdii.pubkey</literal></term>
+        <listitem>
+          <para>
+            <emphasis>Format:</emphasis> HTTP(S)/FTP URL or Base64 Encoded
+          </para>
+          <para>
+            If the value starts with <literal>http://</literal>,
+            <literal>https://</literal> or <literal>ftp://</literal>, the
+            ASCII armored gpg public key is downloaded from that URL. Otherwise
+            the value is treated as a Base64 encoded ASCII armored gpg public
+            key and decoded directly. In both cases the key is imported into
+            the keyring <filename>/etc/systemd/import-pubring.pgp</filename>,
+            which <command>rdi-installer</command> checks in addition to the
+            vendor keyring <filename>/usr/lib/systemd/import-pubring.pgp</filename>
+            when verifying downloaded images. May be specified more than once
+            to import several keys.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>See Also</title>
+    <para>
+      <citerefentry><refentrytitle>rdii-fetch-config</refentrytitle><manvolnum>8</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>rdii-networkd</refentrytitle><manvolnum>8</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>rdii-ssh-setup.service</refentrytitle><manvolnum>8</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>rdii-pubkey-setup.service</refentrytitle><manvolnum>8</manvolnum></citerefentry>
+    </para>
+  </refsect1>
+
+</refentry>

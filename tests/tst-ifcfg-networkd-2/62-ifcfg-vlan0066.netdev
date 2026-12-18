@@ -1,0 +1,6 @@
+[NetDev]
+Name=vlan0066
+Kind=vlan
+
+[VLAN]
+Id=66
