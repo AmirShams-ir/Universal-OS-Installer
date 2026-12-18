@@ -16,8 +16,6 @@ jobs:
     # This job builds the unsigned upstream-compatible image; official
     # Secure Boot signing remains an OBS-managed operation.
     runs-on: ubuntu-latest
-    container:
-      image: registry.opensuse.org/opensuse/tumbleweed:latest
 
     steps:
       - name: Checkout
@@ -26,11 +24,8 @@ jobs:
       - name: Install build dependencies
         run: |
           set -euxo pipefail
-          zypper --non-interactive refresh
-          zypper --non-interactive install --no-recommends \
-            mkosi systemd-container systemd-ukify \
-            qemu-tools xz mtools dosfstools gdisk \
-            squashfs cpio rpm curl git python3
+          sudo apt-get update
+          sudo apt-get install -y podman qemu-utils xz-utils mtools dosfstools gdisk squashfs-tools cpio rpm curl git python3-pip mkosi
 
       - name: Verify upstream mkosi hooks and executable modes
         run: |
@@ -58,7 +53,7 @@ jobs:
           SYSTEMD_OFFLINE: "1"
         run: |
           set -euxo pipefail
-          mkosi --directory . build \
+          sudo mkosi --directory . build \
             --build-dir mkosi.build \
             --output-dir mkosi.output \
             --force
