@@ -20,7 +20,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y             podman             qemu-utils             xz-utils             mtools             dosfstools             gdisk             squashfs-tools             cpio             rpm             curl             git
+          sudo apt-get install -y podman qemu-utils xz-utils mtools dosfstools gdisk squashfs-tools cpio rpm curl git python3-pip
 
       - name: Install mkosi
         run: |
@@ -30,8 +30,6 @@ jobs:
 
       - name: Build RDI UKI and raw USB image
         working-directory: images
-        env:
-          ARCHITECTURE: x86-64
         run: |
           set -euxo pipefail
           mkosi --force --directory . --image rdi-installer --build-dir mkosi.build --output-dir mkosi.output
@@ -41,10 +39,12 @@ jobs:
         run: |
           set -euxo pipefail
           find mkosi.output -maxdepth 2 -type f -printf '%f %s bytes\n'
-          test -n "$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.img.xz' -print -quit)"
-          test -n "$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.efi' -print -quit)"
-          xz -t "$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.img.xz' -print -quit)"
-          file "$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.img.xz' -print -quit)"
+          IMG="$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.img.xz' -print -quit)"
+          EFI="$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.efi' -print -quit)"
+          test -n "$IMG"
+          test -n "$EFI"
+          xz -t "$IMG"
+          file "$IMG"
           sha256sum mkosi.output/rdi-installer-* > mkosi.output/SHA256SUMS
 
       - name: Upload bootable RDI artifacts
