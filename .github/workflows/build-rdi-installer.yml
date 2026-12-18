@@ -12,27 +12,39 @@ permissions:
 
 jobs:
   build-x86-64:
+    # Follow the upstream openSUSE Tumbleweed build environment.
+    # This job builds the unsigned upstream-compatible image; official
+    # Secure Boot signing remains an OBS-managed operation.
     runs-on: ubuntu-latest
+    container:
+      image: registry.opensuse.org/opensuse/tumbleweed:latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y podman qemu-utils xz-utils mtools dosfstools gdisk squashfs-tools cpio rpm curl git python3-pip mkosi
+          set -euxo pipefail
+          zypper --non-interactive refresh
+          zypper --non-interactive install --no-recommends \
+            mkosi systemd-container systemd-ukify \
+            qemu-tools xz mtools dosfstools gdisk \
+            squashfs cpio rpm curl git python3
 
-      - name: Ensure mkosi hooks are executable
+      - name: Verify upstream mkosi hooks and executable modes
         run: |
           set -euxo pipefail
-          chmod +x images/mkosi.images/rdi-installer/mkosi.postinst
-          chmod +x images/mkosi.images/rdi-installer/mkosi.finalize
-          git config core.filemode true
-          git update-index --chmod=+x images/mkosi.images/rdi-installer/mkosi.postinst
-          git update-index --chmod=+x images/mkosi.images/rdi-installer/mkosi.finalize
-          git diff --summary
-          test -x images/mkosi.images/rdi-installer/mkosi.postinst
-          test -x images/mkosi.images/rdi-installer/mkosi.finalize
+          for hook in \
+            images/mkosi.images/rdi-installer/mkosi.postinst \
+            images/mkosi.images/rdi-installer/mkosi.finalize \
+            images/mkosi.images/rdi-installer/mkosi.postoutput; do
+            test -f "$hook"
+            chmod 0755 "$hook"
+            test -x "$hook"
+          done
+          echo "Hook modes after preparation:"
+          stat -c '%a %n' images/mkosi.images/rdi-installer/mkosi.*
 
       - name: Inspect mkosi configuration
         working-directory: images
@@ -41,19 +53,22 @@ jobs:
           mkosi --directory . summary
           mkosi --directory . cat-config
 
-      - name: Build RDI UKI and raw USB image
+      - name: Build all mkosi images
         working-directory: images
         env:
           SYSTEMD_OFFLINE: "1"
         run: |
           set -euxo pipefail
-          sudo mkosi --directory . build --build-dir mkosi.build --output-dir mkosi.output --force
+          mkosi --directory . build \
+            --build-dir mkosi.build \
+            --output-dir mkosi.output \
+            --force
 
-      - name: Verify generated outputs
+      - name: Verify RDI outputs
         working-directory: images
         run: |
           set -euxo pipefail
-          find mkosi.output -maxdepth 2 -type f -printf '%f %s bytes\n'
+          find mkosi.output -maxdepth 2 -type f -printf '%f %s bytes\\n'
           IMG="$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.img.xz' -print -quit)"
           EFI="$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.efi' -print -quit)"
           test -n "$IMG"
