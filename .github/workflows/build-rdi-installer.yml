@@ -22,15 +22,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y podman qemu-utils xz-utils mtools dosfstools gdisk squashfs-tools cpio rpm curl git python3-pip mkosi
 
+      - name: Inspect mkosi configuration
+        working-directory: images
+        run: |
+          set -euxo pipefail
+          mkosi --directory . summary
+          mkosi --directory . cat-config --image rdi-installer
+
       - name: Build RDI UKI and raw USB image
         working-directory: images
         run: |
           set -euxo pipefail
-          MKOSI="$(command -v mkosi || true)"
-          if [ -z "$MKOSI" ]; then MKOSI=/usr/bin/mkosi; fi
-          test -x "$MKOSI"
-          "$MKOSI" --version
-          "$MKOSI" --directory . --image rdi-installer --build-dir mkosi.build --output-dir mkosi.output build --force
+          mkosi --directory . build --image rdi-installer --build-dir mkosi.build --output-dir mkosi.output --force
 
       - name: Verify generated outputs
         working-directory: images
