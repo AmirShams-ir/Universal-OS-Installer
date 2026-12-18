@@ -35,16 +35,15 @@ jobs:
       - name: Verify upstream mkosi hooks and executable modes
         run: |
           set -euxo pipefail
-          for hook in \
-            images/mkosi.images/rdi-installer/mkosi.postinst \
-            images/mkosi.images/rdi-installer/mkosi.finalize \
-            images/mkosi.images/rdi-installer/mkosi.postoutput; do
-            test -f "$hook"
+          # mkosi executes all lifecycle hooks directly. Preserve the upstream
+          # executable semantics for every hook shipped in this image tree.
+          while IFS= read -r -d '' hook; do
             chmod 0755 "$hook"
             test -x "$hook"
-          done
+            echo "Executable: $hook"
+          done < <(find images/mkosi.images -type f -name 'mkosi.*' -print0)
           echo "Hook modes after preparation:"
-          stat -c '%a %n' images/mkosi.images/rdi-installer/mkosi.*
+          find images/mkosi.images -type f -name 'mkosi.*' -exec stat -c '%a %n' {} \;
 
       - name: Inspect mkosi configuration
         working-directory: images
