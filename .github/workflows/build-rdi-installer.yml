@@ -33,7 +33,7 @@ jobs:
         working-directory: images
         run: |
           set -euxo pipefail
-          mkosi --directory . build --image rdi-installer --build-dir mkosi.build --output-dir mkosi.output --force
+          mkosi --directory . build --build-dir mkosi.build --output-dir mkosi.output --force
 
       - name: Verify generated outputs
         working-directory: images
