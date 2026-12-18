@@ -22,6 +22,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y podman qemu-utils xz-utils mtools dosfstools gdisk squashfs-tools cpio rpm curl git python3-pip mkosi
 
+      - name: Ensure mkosi hooks are executable
+        run: |
+          set -euxo pipefail
+          chmod +x images/mkosi.images/rdi-installer/mkosi.postinst
+          git config core.filemode true
+          git update-index --chmod=+x images/mkosi.images/rdi-installer/mkosi.postinst
+          git diff --summary
+          test -x images/mkosi.images/rdi-installer/mkosi.postinst
+
       - name: Inspect mkosi configuration
         working-directory: images
         run: |
