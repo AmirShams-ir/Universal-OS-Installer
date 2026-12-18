@@ -31,9 +31,11 @@ jobs:
 
       - name: Build RDI UKI and raw USB image
         working-directory: images
+        env:
+          SYSTEMD_OFFLINE: "1"
         run: |
           set -euxo pipefail
-          mkosi --directory . build --build-dir mkosi.build --output-dir mkosi.output --force
+          sudo mkosi --directory . build --build-dir mkosi.build --output-dir mkosi.output --force
 
       - name: Verify generated outputs
         working-directory: images
