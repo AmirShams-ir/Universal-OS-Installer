@@ -1,0 +1,61 @@
+name: Build RDI Installer (x86-64)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "images/**"
+      - ".github/workflows/build-rdi-installer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-x86-64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y             podman             qemu-utils             xz-utils             mtools             dosfstools             gdisk             squashfs-tools             cpio             rpm             curl             git
+
+      - name: Install mkosi
+        run: |
+          python3 -m pip install --user --break-system-packages mkosi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          mkosi --version
+
+      - name: Build RDI UKI and raw USB image
+        working-directory: images
+        env:
+          ARCHITECTURE: x86-64
+        run: |
+          set -euxo pipefail
+          mkosi --force --directory . --image rdi-installer --build-dir mkosi.build --output-dir mkosi.output
+
+      - name: Verify generated outputs
+        working-directory: images
+        run: |
+          set -euxo pipefail
+          find mkosi.output -maxdepth 2 -type f -printf '%f %s bytes\n'
+          test -n "$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.img.xz' -print -quit)"
+          test -n "$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.efi' -print -quit)"
+          xz -t "$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.img.xz' -print -quit)"
+          file "$(find mkosi.output -maxdepth 1 -type f -name 'rdi-installer-*.img.xz' -print -quit)"
+          sha256sum mkosi.output/rdi-installer-* > mkosi.output/SHA256SUMS
+
+      - name: Upload bootable RDI artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdi-installer-x86-64
+          path: |
+            images/mkosi.output/rdi-installer-*.img.xz
+            images/mkosi.output/rdi-installer-*.efi
+            images/mkosi.output/rdi-installer-*.manifest
+            images/mkosi.output/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
