@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euxo pipefail
           mkosi --directory . summary
-          mkosi --directory . cat-config --image rdi-installer
+          mkosi --directory . cat-config
 
       - name: Build RDI UKI and raw USB image
         working-directory: images
